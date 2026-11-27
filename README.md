@@ -1,22 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SheetAPI
 
-## Getting Started
+Turn a Google Sheet into a REST API. Users sign up, connect Google, pick a spreadsheet and tab, and get an endpoint at `/api/v1/{slug}` protected by an API key. It supports `GET` (with filters, search, and pagination), `POST`, `PUT`, `PATCH`, and `DELETE`. The sheet stays the source of truth; MySQL only stores accounts, connections, API settings, and key hashes.
 
-First, run the development server:
+## Quick start (local)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+You need Node.js `^20.19`, `^22.12`, or `24`+, and MySQL or MariaDB (XAMPP works).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Create a database and user, for example in the MySQL shell:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+   ```sql
+   CREATE DATABASE sheetapi;
+   CREATE USER 'sheetapi'@'localhost' IDENTIFIED BY 'sheetapi';
+   GRANT ALL ON sheetapi.* TO 'sheetapi'@'localhost';
+   ```
+
+2. Copy the settings template and fill it in:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   At minimum set `DATABASE_URL`, `JWT_SECRET`, and `TOKEN_ENCRYPTION_KEY`. The template shows commands that generate the secrets. Without `JWT_SECRET`, sign-up and login return HTTP 500.
+
+3. Install, create the tables, and start:
+
+   ```bash
+   npm ci
+   npm run db:migrate:deploy
+   npm run dev
+   ```
+
+4. Open <http://localhost:3000> (use `localhost`, not `127.0.0.1`: the dev server only serves its scripts to `localhost`, so pages will not respond to clicks on `127.0.0.1`).
+
+You can register and log in with only those settings. To connect spreadsheets you also need the Google settings below.
+
+## Google setup
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **Google Drive API**, **Google Sheets API**, and **Google Picker API**.
+2. Configure the **OAuth consent screen**. Add only the `https://www.googleapis.com/auth/drive.file` scope (plus the default sign-in scopes). `drive.file` is a non-sensitive scope: the app can only open files the user picks in the Google Picker, so no security assessment is required.
+3. Create an **OAuth client ID** of type *Web application*. Add `http://localhost:3000/api/auth/google/callback` (and your production URL's `/api/auth/google/callback`) as an authorized redirect URI. Put the values in `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI`.
+4. Create an **API key**, restrict it to the Picker API and your domains, and put it in `GOOGLE_PICKER_API_KEY`. Set `GOOGLE_APP_ID` to the project number if the client ID does not start with it.
+5. While the consent screen is in **Testing**, only listed test users (max 100) can connect, and Google expires their refresh tokens after 7 days. Before launch: verify your domain in Google Search Console, publish `/privacy` and `/terms` on it, and switch the app to **In production**.
 
 ## Install and deployment
 
@@ -68,6 +92,8 @@ Do not run `prisma migrate dev`, `prisma migrate reset`, or `prisma db push` aga
 
 `npm run test:all` runs every `lib/*.test.ts` file. That suite may read and write database rows and call a live Google account or local server. Run it only in an isolated test environment, never against production data.
 
+To run the full suite locally: point `.env` at a disposable database, run `npm run db:migrate:deploy`, start `npm run dev`, then run `npm run test:all` in a second terminal. The route tests mock Google, but they still need `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PICKER_API_KEY` (an `AIza…` key), and `GOOGLE_APP_ID` set, both in the server's environment and in the test's. Two tests call Google's real token endpoint and only pass with a real OAuth client.
+
 ## Public worksheet limits
 
 A public worksheet has one header row and at most 10,000 data rows, 200 columns, and 50,000 characters in a cell. Data rows are sheet rows 2 through 10001. Reads request `A1:GS10002`. Column GS and row 10002 are probes: if Google returns either, the response is HTTP 413 `WORKSHEET_TOO_LARGE` and no rows are returned. The same error is returned for a cell longer than 50,000 characters.
@@ -101,20 +127,3 @@ Production startup requires these settings. Errors name the variable and do not 
 - `ALLOW_INSECURE_COOKIES` and `RATE_LIMIT_DISABLED` must not be turned on
 
 `RATE_LIMIT_TRUSTED_PROXY_HOPS` is not required yet. Leave it unset until the hosting proxy is chosen. A value other than `0` through `5` stops startup. Unset means every caller without an API key shares the `unknown` bucket.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

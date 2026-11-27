@@ -16,6 +16,7 @@ import {
 } from "./google-access";
 import { GoogleSheetsError } from "./google-worksheets";
 import { prisma } from "./prisma";
+import { openSecretIfPresent } from "./token-crypto";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = {
@@ -284,8 +285,8 @@ describe("Google token exchange and refresh", { concurrency: 1 }, () => {
 
     assert.equal(resolver.didRefresh, true);
     assert.equal(accessToken, "refreshed-access-token");
-    assert.equal(stored?.accessToken, "refreshed-access-token");
-    assert.equal(stored?.refreshToken, "kept-refresh-token");
+    assert.equal(openSecretIfPresent(stored?.accessToken ?? null), "refreshed-access-token");
+    assert.equal(openSecretIfPresent(stored?.refreshToken ?? null), "kept-refresh-token");
   });
 
   it("leaves the stored connection unchanged when refresh is rejected", async () => {
@@ -340,8 +341,8 @@ describe("Google token exchange and refresh", { concurrency: 1 }, () => {
       where: { userId: user.id },
     });
     assert.equal(tokenCalls, 1);
-    assert.equal(stored?.accessToken, "old-access-token");
-    assert.equal(stored?.refreshToken, "kept-refresh-token");
+    assert.equal(openSecretIfPresent(stored?.accessToken ?? null), "old-access-token");
+    assert.equal(openSecretIfPresent(stored?.refreshToken ?? null), "kept-refresh-token");
 
     await prisma.googleConnection.update({
       where: { userId: user.id },
@@ -405,8 +406,8 @@ describe("Google token exchange and refresh", { concurrency: 1 }, () => {
 
     assert.equal(result, "sheet-ok");
     assert.deepEqual(seenTokens, ["old-access-token", "retried-access-token"]);
-    assert.equal(stored?.refreshToken, "kept-refresh-token");
-    assert.equal(stored?.accessToken, "retried-access-token");
+    assert.equal(openSecretIfPresent(stored?.refreshToken ?? null), "kept-refresh-token");
+    assert.equal(openSecretIfPresent(stored?.accessToken ?? null), "retried-access-token");
   });
 
   it("asks Google to reject an unknown refresh token without changing the saved connection", async (t) => {

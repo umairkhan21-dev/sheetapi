@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const focusClass =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  // The menu belongs to the page it was opened on, so navigating closes it
+  // without an effect that resets state after render.
+  const [openOnPath, setOpenOnPath] = useState<string | null>(null);
+  const open = openOnPath === pathname;
 
   return (
     <header className="bg-white">
@@ -37,7 +36,7 @@ export function SiteHeader() {
           className={`rounded-full px-3 py-2 text-sm font-semibold text-slate-700 lg:hidden ${focusClass}`}
           aria-expanded={open}
           aria-controls="mobile-navigation"
-          onClick={() => setOpen((current) => !current)}
+          onClick={() => setOpenOnPath(open ? null : pathname)}
         >
           Toggle navigation
         </button>
