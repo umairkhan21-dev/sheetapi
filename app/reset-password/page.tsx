@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AuthShell } from "@/app/auth-shell";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import {
@@ -88,13 +89,8 @@ function ResetPasswordForm() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-900">
-      <div className="mx-auto flex max-w-md flex-col px-6 py-16">
-        <Link href="/" className="text-xl font-bold">
-          Sheet<span className="text-green-600">API</span>
-        </Link>
-
-        <h1 className="mt-8 font-display text-4xl font-medium tracking-tight">Reset password</h1>
+    <AuthShell>
+        <h1 className="font-display text-4xl font-medium tracking-tight">Reset password</h1>
         <p className="mt-2 text-sm text-slate-600">
           Choose a new password. The reset link expires after 1 hour and can
           only be used once.
@@ -110,7 +106,7 @@ function ResetPasswordForm() {
                 required
                 autoComplete="new-password"
                 aria-describedby="password-requirements"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-normal outline-none focus:border-green-600"
+                className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/20"
               />
             </label>
 
@@ -125,7 +121,7 @@ function ResetPasswordForm() {
                 type="password"
                 required
                 autoComplete="new-password"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-normal outline-none focus:border-green-600"
+                className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/20"
               />
             </label>
 
@@ -159,8 +155,7 @@ function ResetPasswordForm() {
         <Link href="/login" className="mt-3 text-sm text-slate-600 hover:text-slate-900">
           Back to login
         </Link>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
 
@@ -168,11 +163,9 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-white text-slate-900">
-          <div className="mx-auto flex max-w-md flex-col px-6 py-16">
-            <p className="text-sm text-slate-600">Loading reset form…</p>
-          </div>
-        </main>
+        <AuthShell>
+          <p className="text-sm text-slate-600">Loading reset form…</p>
+        </AuthShell>
       }
     >
       <ResetPasswordForm />

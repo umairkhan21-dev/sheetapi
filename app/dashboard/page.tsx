@@ -69,16 +69,59 @@ export default async function DashboardPage({
     );
   }
 
-  const [connection, apiCount] = await Promise.all([
-    prisma.googleConnection.findUnique({
-      where: { userId: user.id },
-      select: { id: true },
-    }),
-    prisma.api.count({
-      where: { userId: user.id },
-    }),
-  ]);
+  const [connection, apiCount, sheetCount, keyCount, usedKeyCount] =
+    await Promise.all([
+      prisma.googleConnection.findUnique({
+        where: { userId: user.id },
+        select: { id: true },
+      }),
+      prisma.api.count({
+        where: { userId: user.id },
+      }),
+      prisma.selectedSpreadsheet.count({
+        where: { userId: user.id },
+      }),
+      prisma.apiKey.count({
+        where: { revokedAt: null, api: { userId: user.id } },
+      }),
+      prisma.apiKey.count({
+        where: { lastUsedAt: { not: null }, api: { userId: user.id } },
+      }),
+    ]);
   const googleConnected = connection !== null;
+  const checklist: ChecklistStep[] = [
+    {
+      title: "Connect Google Sheets",
+      detail: "Allow SheetAPI to open the spreadsheets you pick.",
+      done: googleConnected,
+      href: "/api/auth/google",
+      external: true,
+    },
+    {
+      title: "Choose a spreadsheet",
+      detail: "Pick a sheet in the Google file picker and preview it.",
+      done: sheetCount > 0,
+      href: "/dashboard/sheets",
+    },
+    {
+      title: "Create an API",
+      detail: "Turn one worksheet into a JSON endpoint.",
+      done: apiCount > 0,
+      href: "/dashboard/apis/new",
+    },
+    {
+      title: "Create an API key",
+      detail: "Open your API and create a key for your app.",
+      done: keyCount > 0,
+      href: "/dashboard/apis",
+    },
+    {
+      title: "Make your first request",
+      detail: "Call the endpoint with your key, or use the playground.",
+      done: usedKeyCount > 0,
+      href: "/docs#auth",
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -92,6 +135,8 @@ export default async function DashboardPage({
       ) : null}
       <GoogleDisconnectNotice google={google} revoked={readParam(params.revoked)} />
       {errorMessage ? <Notice tone="error">{errorMessage}</Notice> : null}
+
+      <GettingStarted steps={checklist} />
 
       <dl className="grid overflow-hidden rounded-lg border border-slate-200 bg-white sm:grid-cols-2">
         <div className="px-4 py-3">
@@ -198,5 +243,97 @@ function ShortcutLink({
         →
       </span>
     </Link>
+  );
+}
+
+type ChecklistStep = {
+  title: string;
+  detail: string;
+  done: boolean;
+  href: string;
+  external?: boolean;
+};
+
+/**
+ * Setup progress. Hidden once every step is done. The first unfinished step
+ * is the one to do next, so it gets the action link.
+ */
+function GettingStarted({ steps }: { steps: ChecklistStep[] }) {
+  const doneCount = steps.filter((step) => step.done).length;
+  const nextIndex = steps.findIndex((step) => !step.done);
+
+  if (nextIndex === -1) {
+    return null;
+  }
+
+  return (
+    <section
+      aria-labelledby="getting-started-heading"
+      className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+        <h2 id="getting-started-heading" className="text-sm font-medium text-slate-900">
+          Getting started
+        </h2>
+        <p className="text-sm text-slate-600">
+          {doneCount} of {steps.length} done
+        </p>
+      </div>
+      <div
+        aria-hidden="true"
+        className="h-1 bg-slate-100"
+      >
+        <div
+          className="h-full bg-green-600"
+          style={{ width: `${(doneCount / steps.length) * 100}%` }}
+        />
+      </div>
+      <ol className="divide-y divide-slate-200">
+        {steps.map((step, index) => {
+          const next = index === nextIndex;
+          const linkClass = "text-sm font-medium text-green-700 hover:underline";
+
+          return (
+            <li key={step.title} className="flex items-start gap-3 px-4 py-3">
+              <span
+                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                  step.done
+                    ? "bg-green-600 text-white"
+                    : next
+                      ? "border-2 border-green-600 text-green-700"
+                      : "border border-slate-300 text-slate-500"
+                }`}
+              >
+                {step.done ? "✓" : index + 1}
+                <span className="sr-only">{step.done ? " (done)" : " (not done)"}</span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block text-sm font-medium ${
+                    step.done ? "text-slate-500 line-through" : "text-slate-900"
+                  }`}
+                >
+                  {step.title}
+                </span>
+                {!step.done ? (
+                  <span className="mt-0.5 block text-sm text-slate-600">{step.detail}</span>
+                ) : null}
+              </span>
+              {next ? (
+                step.external ? (
+                  <a href={step.href} className={linkClass}>
+                    Start
+                  </a>
+                ) : (
+                  <Link href={step.href} className={linkClass}>
+                    Start
+                  </Link>
+                )
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

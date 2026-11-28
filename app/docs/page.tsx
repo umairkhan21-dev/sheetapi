@@ -9,12 +9,40 @@ export const metadata: Metadata = {
 
 const EXAMPLE_KEY = "sk_live_example_not_a_real_key";
 
+const TOC = [
+  { id: "setup", title: "Create an API" },
+  { id: "auth", title: "Authentication" },
+  { id: "methods", title: "Endpoint" },
+  { id: "filters", title: "Filters and pagination" },
+  { id: "tabs", title: "Tabs" },
+  { id: "writes", title: "Writes" },
+  { id: "limits", title: "Worksheet limits" },
+  { id: "errors", title: "Errors and rate limits" },
+  { id: "not-implemented", title: "Not implemented" },
+] as const;
+
 export default function DocsPage() {
   return (
     <PublicPage
       title="API documentation"
       lede="This page describes the public API implemented in the current application. Examples use a fake key and placeholder values."
     >
+      <nav
+        aria-label="On this page"
+        className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+      >
+        <p className="text-sm font-semibold text-slate-900">On this page</p>
+        <ol className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          {TOC.map((item) => (
+            <li key={item.id}>
+              <a href={`#${item.id}`} className="text-green-700 hover:underline">
+                {item.title}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       <PageSection id="setup" title="Create an API">
         <ol className="list-decimal space-y-2 pl-5">
           <li>Create an account and sign in.</li>

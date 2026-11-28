@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AuthShell } from "@/app/auth-shell";
 import { useRef, useState } from "react";
 import { PASSWORD_RESET_REQUEST_MESSAGE } from "@/lib/password";
 
@@ -83,13 +84,8 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-900">
-      <div className="mx-auto flex max-w-md flex-col px-6 py-16">
-        <Link href="/" className="text-xl font-bold">
-          Sheet<span className="text-green-600">API</span>
-        </Link>
-
-        <h1 className="mt-8 font-display text-4xl font-medium tracking-tight">Forgot password</h1>
+    <AuthShell>
+        <h1 className="font-display text-4xl font-medium tracking-tight">Forgot password</h1>
         <p className="mt-2 text-sm text-slate-600">
           Enter the email for your account. If it matches an account, we will
           send a password reset link.
@@ -103,7 +99,7 @@ export default function ForgotPasswordPage() {
               type="email"
               required
               autoComplete="email"
-              className="rounded-lg border border-slate-200 px-3 py-2 font-normal outline-none focus:border-green-600"
+              className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-600/20"
             />
           </label>
 
@@ -135,7 +131,6 @@ export default function ForgotPasswordPage() {
         >
           Back to login
         </Link>
-      </div>
-    </main>
+    </AuthShell>
   );
 }
