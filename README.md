@@ -1,6 +1,6 @@
 # SheetAPI
 
-Turn a Google Sheet into a REST API. Users sign up, connect Google, pick a spreadsheet and tab, and get an endpoint at `/api/v1/{slug}` protected by an API key. It supports `GET` (with filters, search, and pagination), `POST`, `PUT`, `PATCH`, and `DELETE`. The sheet stays the source of truth; MySQL only stores accounts, connections, API settings, and key hashes.
+Turn a Google Sheet into a REST API. Users sign up, connect Google, pick a spreadsheet and tab, and get an endpoint at `/api/v1/{slug}` protected by an API key. It supports `GET` (with filters, search, and pagination), `POST`, `PUT`, `PATCH`, and `DELETE`. `PUT`, `PATCH`, and `DELETE` work on one row (`?rowNumber=N`) or on every row matching a filter (`?status=pending`, at most 1,000 rows). `/api/v1/{slug}/tabs/{TabName}` reaches other tabs of the same spreadsheet once the owner turns on **Allow other tabs** for that API. The full reference is the `/docs` page. The sheet stays the source of truth; MySQL only stores accounts, connections, API settings, and key hashes.
 
 ## Quick start (local)
 

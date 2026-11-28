@@ -58,8 +58,9 @@ export default function DocsPage() {
       <PageSection id="methods" title="Endpoint">
         <p>
           One route handles the API. Supported methods are GET, POST, PUT,
-          PATCH, DELETE, and OPTIONS. There is no separate search, sort, or
-          bulk endpoint.
+          PATCH, DELETE, and OPTIONS. The same methods work on{" "}
+          <code>/api/v1/&#123;slug&#125;/tabs/&#123;tab&#125;</code> for other
+          tabs. See <a href="#tabs">Tabs</a>.
         </p>
         <CodeBlock>GET /api/v1/products</CodeBlock>
         <p>
@@ -150,6 +151,26 @@ GET /api/v1/products?note__wildcard=%5C%5C`}</CodeBlock>
         </p>
       </PageSection>
 
+      <PageSection id="tabs" title="Tabs">
+        <p>
+          <code>/api/v1/&#123;slug&#125;</code> always uses the worksheet chosen
+          when the API was created. To use another tab in the same
+          spreadsheet, add <code>/tabs/</code> and the tab&apos;s exact title,
+          URL-encoded. Every method, filter, and write option works the same
+          way there.
+        </p>
+        <CodeBlock>{`GET /api/v1/products/tabs/Orders%202026?status=pending`}</CodeBlock>
+        <p>
+          Other tabs are off by default, so an API key reaches only the chosen
+          worksheet. The owner turns on <strong>Allow other tabs</strong> on the
+          API&apos;s page in the dashboard. While it is off, any other tab name,
+          including one that does not exist, returns 403{" "}
+          <code>TAB_NOT_ALLOWED</code>. The chosen worksheet still works by
+          name. While it is on, a tab that does not exist returns 404{" "}
+          <code>WORKSHEET_NOT_FOUND</code>.
+        </p>
+      </PageSection>
+
       <PageSection id="writes" title="Writes">
         <p>
           POST, PUT, and PATCH require <code>Content-Type: application/json</code>{" "}
@@ -210,6 +231,47 @@ Content-Type: application/json
           columns. A sheet that already has 10,000 data rows rejects POST
           before Google is changed.
         </p>
+        <h3 className="pt-2 text-base font-semibold text-slate-900">
+          Update or delete by filter
+        </h3>
+        <p>
+          PUT, PATCH, and DELETE can change every row that matches instead of
+          one row. Leave out <code>rowNumber</code> and use the same column
+          filters and <code>q</code> as GET. PATCH applies the body to each
+          matching row. PUT replaces each matching row with the body.
+        </p>
+        <CodeBlock>{`PATCH /api/v1/products?status=pending
+Content-Type: application/json
+
+{"status":"shipped"}
+
+200
+{
+  "success": true,
+  "updated": 2,
+  "rows": [
+    { "rowNumber": 2, "row": { "name": "Pen", "status": "shipped" } },
+    { "rowNumber": 5, "row": { "name": "Ink", "status": "shipped" } }
+  ]
+}`}</CodeBlock>
+        <CodeBlock>{`DELETE /api/v1/products?name__icontains=sample
+
+200
+{
+  "success": true,
+  "deleted": 2,
+  "rowNumbers": [3, 4]
+}`}</CodeBlock>
+        <p>
+          A request with neither <code>rowNumber</code> nor a filter is
+          rejected, so one call cannot change every row by accident.{" "}
+          <code>rowNumber</code> and filters cannot be combined, and{" "}
+          <code>limit</code> and <code>offset</code> are rejected on writes. No
+          match returns <code>updated: 0</code> or <code>deleted: 0</code> and
+          changes nothing. A filter that matches more than 1,000 rows returns
+          400 <code>TOO_MANY_ROWS</code> before anything changes. All matching
+          rows are written in one Google request.
+        </p>
       </PageSection>
 
       <PageSection id="limits" title="Worksheet limits">
@@ -246,10 +308,12 @@ Content-Type: application/json
             <tbody>
               <ErrorRow status="400" code="INVALID_INPUT" when="The query, row number, or JSON body is not valid." />
               <ErrorRow status="401" code="INVALID_API_KEY" when="The key is missing, malformed, unknown, or revoked." />
+              <ErrorRow status="400" code="TOO_MANY_ROWS" when="A filtered PUT, PATCH, or DELETE matches more than 1,000 rows." />
               <ErrorRow status="403" code="API_DISABLED" when="The key is valid and the API is disabled." />
+              <ErrorRow status="403" code="TAB_NOT_ALLOWED" when="A /tabs/ request names another tab and the API does not allow other tabs." />
               <ErrorRow status="404" code="NOT_FOUND" when="The slug is missing or not a valid API slug." />
               <ErrorRow status="404" code="SPREADSHEET_NOT_FOUND" when="The saved spreadsheet selection was disconnected, or Google reports the file missing." />
-              <ErrorRow status="404" code="WORKSHEET_NOT_FOUND" when="The configured worksheet is gone." />
+              <ErrorRow status="404" code="WORKSHEET_NOT_FOUND" when="The configured worksheet, or the requested tab, is gone." />
               <ErrorRow status="413" code="WORKSHEET_TOO_LARGE" when="The sheet, or a write that would pass the row, column, or cell limit, is too large." />
               <ErrorRow status="429" code="RATE_LIMITED" when="The caller exceeded the rate limit. Retry-After is set." />
               <ErrorRow status="503" code="GOOGLE_NOT_CONNECTED" when="The account has no usable Google connection." />
@@ -273,7 +337,9 @@ Content-Type: application/json
         <p>
           The API does not offer sorting, numeric or date comparisons, a primary
           key, file upload, webhooks, or a query-string API key. Sheet rows are
-          not stored in SheetAPI&apos;s database. A PATCH does not lock the row.
+          not stored in SheetAPI&apos;s database. A PATCH does not lock the row, and a filtered write uses the row
+          positions read just before it, so an edit in the sheet at the same
+          moment can shift which rows change.
           Two appends that both see 9,999 data rows can both pass the pre-check,
           and one of them can land on the probe row. That response is 413 even
           though Google already wrote the row.

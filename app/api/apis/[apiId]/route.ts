@@ -50,6 +50,7 @@ export async function PATCH(
         worksheetId: updated.worksheetId,
         worksheetName: updated.worksheetName,
         status: updated.status,
+        allowAllTabs: updated.allowAllTabs,
         url: buildPublicApiUrl(getAppUrl(), updated.slug),
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),

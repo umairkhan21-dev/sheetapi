@@ -526,7 +526,7 @@ describe("public worksheet write endpoints", { concurrency: 1 }, () => {
     assert.equal(missingRow.status, 400);
     assert.equal(
       errorCode(missingRow.body).message,
-      "rowNumber is required and must identify one data row.",
+      "Choose the rows to change with rowNumber, or with at least one column filter or q.",
     );
 
     const headerRow = await callWrite("PUT", fixture.api.slug, {

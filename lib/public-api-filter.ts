@@ -136,6 +136,27 @@ export function filterWorksheetRows<T extends Record<string, string>>(
   );
 }
 
+// Sheet row numbers (row 1 is the header) of every row that matches, in
+// sheet order. Filtered PUT, PATCH, and DELETE use these to pick rows.
+export function matchingRowNumbers(
+  rows: readonly Record<string, string>[],
+  filters: readonly PublicApiFilter[],
+  search: string | null = null,
+) {
+  const rowNumbers: number[] = [];
+
+  rows.forEach((row, index) => {
+    if (
+      filters.every((filter) => rowMatchesFilter(row, filter)) &&
+      (search == null || rowMatchesSearch(row, search))
+    ) {
+      rowNumbers.push(index + 2);
+    }
+  });
+
+  return rowNumbers;
+}
+
 function rowMatchesFilter(row: Record<string, string>, filter: PublicApiFilter) {
   if (Object.hasOwn(row, filter.column)) {
     return row[filter.column] === filter.value;

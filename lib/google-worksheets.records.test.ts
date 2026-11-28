@@ -6,6 +6,7 @@ import {
   API_DATA_ROW_LIMIT,
   appendWorksheetRow,
   appendedRowNumber,
+  deleteRowRanges,
   deleteWorksheetRow,
   GoogleSheetsError,
   readWorksheetRecords,
@@ -458,3 +459,14 @@ function spreadsheetPayload() {
     sheets: [{ properties: { sheetId: 0, title: "Sheet1", index: 0 } }],
   };
 }
+
+describe("delete row ranges", () => {
+  it("merges adjacent rows and orders ranges bottom first", () => {
+    assert.deepEqual(deleteRowRanges([2, 4, 5, 6, 9, 5]), [
+      { startIndex: 8, endIndex: 9 },
+      { startIndex: 3, endIndex: 6 },
+      { startIndex: 1, endIndex: 2 },
+    ]);
+    assert.deepEqual(deleteRowRanges([]), []);
+  });
+});

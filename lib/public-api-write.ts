@@ -1,4 +1,5 @@
 import { API_CELL_LENGTH } from "@/lib/google-worksheets";
+import { readPublicFilters, type PublicApiFilter } from "@/lib/public-api-filter";
 
 export const PUBLIC_ROW_NUMBER_PARAM = "rowNumber";
 
@@ -61,6 +62,68 @@ export function readPublicRowNumber(
   }
 
   return { ok: true, rowNumber };
+}
+
+export const PUBLIC_ROW_SELECTOR_REQUIRED_MESSAGE =
+  "Choose the rows to change with rowNumber, or with at least one column filter or q.";
+
+export type PublicRowSelector =
+  | { ok: true; kind: "row"; rowNumber: number }
+  | {
+      ok: true;
+      kind: "filter";
+      filters: PublicApiFilter[];
+      search: string | null;
+    }
+  | { ok: false; message: string };
+
+/**
+ * PUT, PATCH, and DELETE choose rows one of two ways:
+ * - `?rowNumber=N` changes one sheet row.
+ * - Column filters and `q`, the same syntax as GET, change every matching row.
+ * The two cannot be mixed, and a filtered write needs at least one filter, so
+ * a request with no selector never touches every row.
+ */
+export function readPublicRowSelector(
+  searchParams: URLSearchParams,
+): PublicRowSelector {
+  if (searchParams.has(PUBLIC_ROW_NUMBER_PARAM)) {
+    for (const name of searchParams.keys()) {
+      if (name !== PUBLIC_ROW_NUMBER_PARAM) {
+        return {
+          ok: false,
+          message: "Use rowNumber or filters to choose rows, not both.",
+        };
+      }
+    }
+
+    const row = readPublicRowNumber(searchParams);
+    return row.ok ? { ok: true, kind: "row", rowNumber: row.rowNumber } : row;
+  }
+
+  if (searchParams.has("limit") || searchParams.has("offset")) {
+    return {
+      ok: false,
+      message: "limit and offset only apply to GET.",
+    };
+  }
+
+  const read = readPublicFilters(searchParams);
+
+  if (!read.ok) {
+    return read;
+  }
+
+  if (read.filters.length === 0 && read.search == null) {
+    return { ok: false, message: PUBLIC_ROW_SELECTOR_REQUIRED_MESSAGE };
+  }
+
+  return {
+    ok: true,
+    kind: "filter",
+    filters: read.filters,
+    search: read.search,
+  };
 }
 
 export function isPublicRowInRange(

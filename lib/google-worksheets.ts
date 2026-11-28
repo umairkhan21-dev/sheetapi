@@ -319,6 +319,158 @@ export async function deleteWorksheetRow(
   });
 }
 
+// Rows a filtered PUT, PATCH, or DELETE may change in one request. A larger
+// match is refused before Google is called, so a broad filter cannot rewrite
+// or remove the whole sheet in one call.
+export const API_FILTER_WRITE_ROW_LIMIT = 1_000;
+
+/**
+ * Finds a tab by its exact title. Titles are unique within a spreadsheet.
+ */
+export async function findWorksheetByTitle(
+  accessToken: string,
+  spreadsheetId: string,
+  title: string,
+): Promise<WorksheetSummary> {
+  const spreadsheet = await readSpreadsheetWorksheets(accessToken, spreadsheetId);
+  const worksheet = spreadsheet.sheets.find((sheet) => sheet.title === title);
+
+  if (!worksheet) {
+    throw new WorksheetNotFoundError();
+  }
+
+  return worksheet;
+}
+
+/**
+ * Writes several data rows in one values:batchUpdate call. Each entry is a
+ * sheet row number (2 or more) and the full row of values from column A.
+ */
+export async function updateWorksheetRows(
+  accessToken: string,
+  spreadsheetId: string,
+  sheetId: number,
+  updates: ReadonlyArray<{ rowNumber: number; values: readonly string[] }>,
+): Promise<void> {
+  if (updates.length === 0) {
+    return;
+  }
+
+  if (updates.length > API_FILTER_WRITE_ROW_LIMIT) {
+    throw new WorksheetTooLargeError();
+  }
+
+  for (const update of updates) {
+    assertCellsWithinLimits(update.values);
+
+    if (
+      !Number.isSafeInteger(update.rowNumber) ||
+      update.rowNumber < 2 ||
+      update.rowNumber > API_LAST_DATA_ROW
+    ) {
+      throw new WorksheetTooLargeError();
+    }
+  }
+
+  const worksheet = await requireWorksheet(accessToken, spreadsheetId, sheetId);
+  const title = quotedSheetTitle(worksheet.title);
+  const url = new URL(
+    `${SHEETS_API_URL}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
+  );
+
+  await fetchSheets(accessToken, url, {
+    method: "POST",
+    body: JSON.stringify({
+      valueInputOption: "USER_ENTERED",
+      includeValuesInResponse: false,
+      data: updates.map((update) => {
+        const lastColumn = columnName(Math.max(update.values.length, 1));
+
+        return {
+          majorDimension: "ROWS",
+          range: `'${title}'!A${update.rowNumber}:${lastColumn}${update.rowNumber}`,
+          values: [update.values],
+        };
+      }),
+    }),
+  });
+}
+
+/**
+ * Deletes several data rows in one batchUpdate call. Adjacent rows are
+ * merged into one range, and ranges run bottom to top so each delete leaves
+ * the indexes of the remaining ranges unchanged.
+ */
+export async function deleteWorksheetRows(
+  accessToken: string,
+  spreadsheetId: string,
+  sheetId: number,
+  rowNumbers: readonly number[],
+): Promise<void> {
+  if (rowNumbers.length === 0) {
+    return;
+  }
+
+  if (rowNumbers.length > API_FILTER_WRITE_ROW_LIMIT) {
+    throw new WorksheetTooLargeError();
+  }
+
+  for (const rowNumber of rowNumbers) {
+    if (
+      !Number.isSafeInteger(rowNumber) ||
+      rowNumber < 2 ||
+      rowNumber > API_LAST_DATA_ROW
+    ) {
+      throw new WorksheetTooLargeError();
+    }
+  }
+
+  await requireWorksheet(accessToken, spreadsheetId, sheetId);
+
+  const url = new URL(
+    `${SHEETS_API_URL}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+  );
+
+  await fetchSheets(accessToken, url, {
+    method: "POST",
+    body: JSON.stringify({
+      requests: deleteRowRanges(rowNumbers).map((range) => ({
+        deleteDimension: {
+          range: {
+            sheetId,
+            dimension: "ROWS",
+            startIndex: range.startIndex,
+            endIndex: range.endIndex,
+          },
+        },
+      })),
+    }),
+  });
+}
+
+/**
+ * Zero-based, end-exclusive row ranges for deleteDimension, bottom first.
+ * Sheet row N is index N - 1. Duplicates are ignored.
+ */
+export function deleteRowRanges(rowNumbers: readonly number[]) {
+  const sorted = [...new Set(rowNumbers)].sort((a, b) => b - a);
+  const ranges: Array<{ startIndex: number; endIndex: number }> = [];
+
+  for (const rowNumber of sorted) {
+    const index = rowNumber - 1;
+    const last = ranges[ranges.length - 1];
+
+    if (last && last.startIndex === index + 1) {
+      last.startIndex = index;
+      continue;
+    }
+
+    ranges.push({ startIndex: index, endIndex: index + 1 });
+  }
+
+  return ranges;
+}
+
 async function requireWorksheet(
   accessToken: string,
   spreadsheetId: string,

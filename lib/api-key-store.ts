@@ -117,6 +117,7 @@ const managedApiSelect = {
   worksheetId: true,
   worksheetName: true,
   status: true,
+  allowAllTabs: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -136,7 +137,15 @@ export async function updateOwnedApi(
     data.status = changes.status;
   }
 
-  if (data.name === undefined && data.status === undefined) {
+  if (changes.allowAllTabs !== undefined) {
+    data.allowAllTabs = changes.allowAllTabs;
+  }
+
+  if (
+    data.name === undefined &&
+    data.status === undefined &&
+    data.allowAllTabs === undefined
+  ) {
     return null;
   }
 

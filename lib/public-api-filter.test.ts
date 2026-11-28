@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { API_CELL_LENGTH, worksheetValuesToRecords } from "./google-worksheets";
 import {
+  matchingRowNumbers,
   filterWorksheetRows,
   publicApiEmptyFilterMessage,
   publicApiRepeatedFilterMessage,
@@ -576,5 +577,22 @@ describe("public API filtering", () => {
       new URLSearchParams("city=london&offset=1&offset=2"),
     );
     assert.equal(offset.ok, false);
+  });
+});
+
+describe("matching row numbers", () => {
+  it("returns sheet row numbers of matching rows in order", () => {
+    const rows = [
+      { city: "london" },
+      { city: "" },
+      { city: "London" },
+      { city: "london" },
+    ];
+    assert.deepEqual(matchingRowNumbers(rows, [{ column: "city", value: "london" }]), [2, 5]);
+    assert.deepEqual(
+      matchingRowNumbers(rows, [{ column: "city__icontains", value: "LON" }]),
+      [2, 4, 5],
+    );
+    assert.deepEqual(matchingRowNumbers(rows, [], "zzz"), []);
   });
 });

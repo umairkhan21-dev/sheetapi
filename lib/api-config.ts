@@ -65,6 +65,7 @@ export type ApiStatusValue = "ACTIVE" | "DISABLED";
 export type ApiUpdateChanges = {
   name?: string;
   status?: ApiStatusValue;
+  allowAllTabs?: boolean;
 };
 
 export function readApiUpdate(
@@ -80,8 +81,12 @@ export function readApiUpdate(
   const record = value as Record<string, unknown>;
   const hasName = Object.prototype.hasOwnProperty.call(record, "name");
   const hasStatus = Object.prototype.hasOwnProperty.call(record, "status");
+  const hasAllowAllTabs = Object.prototype.hasOwnProperty.call(
+    record,
+    "allowAllTabs",
+  );
 
-  if (!hasName && !hasStatus) {
+  if (!hasName && !hasStatus && !hasAllowAllTabs) {
     return {
       ok: false,
       message: "Enter a new name or choose Active or Disabled.",
@@ -119,6 +124,17 @@ export function readApiUpdate(
     }
 
     changes.status = record.status;
+  }
+
+  if (hasAllowAllTabs) {
+    if (typeof record.allowAllTabs !== "boolean") {
+      return {
+        ok: false,
+        message: "allowAllTabs must be true or false.",
+      };
+    }
+
+    changes.allowAllTabs = record.allowAllTabs;
   }
 
   return { ok: true, changes };

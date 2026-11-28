@@ -8,7 +8,9 @@ import {
   parsePublicJsonObject,
   publicRowOutOfRangeMessage,
   readPublicJsonContentType,
+  PUBLIC_ROW_SELECTOR_REQUIRED_MESSAGE,
   readPublicRowNumber,
+  readPublicRowSelector,
   validatePublicRowBody,
   worksheetRowIndex,
 } from "./public-api-write";
@@ -184,5 +186,44 @@ describe("public API write validation", () => {
 
     assert.deepEqual(replaced.row, { id: "", name: "", city: "rome" });
     assert.deepEqual(replaced.values, ["", "", "rome"]);
+  });
+});
+
+describe("public API row selector", () => {
+  it("selects one row by rowNumber", () => {
+    assert.deepEqual(readPublicRowSelector(new URLSearchParams("rowNumber=3")), {
+      ok: true,
+      kind: "row",
+      rowNumber: 3,
+    });
+  });
+
+  it("selects rows by filters and q", () => {
+    assert.deepEqual(
+      readPublicRowSelector(new URLSearchParams("city=london&name__starts=a&q=x")),
+      {
+        ok: true,
+        kind: "filter",
+        filters: [
+          { column: "city", value: "london" },
+          { column: "name__starts", value: "a" },
+        ],
+        search: "x",
+      },
+    );
+  });
+
+  it("refuses a missing, mixed, or paged selector", () => {
+    assert.deepEqual(readPublicRowSelector(new URLSearchParams()), {
+      ok: false,
+      message: PUBLIC_ROW_SELECTOR_REQUIRED_MESSAGE,
+    });
+    assert.equal(
+      readPublicRowSelector(new URLSearchParams("rowNumber=2&city=x")).ok,
+      false,
+    );
+    assert.equal(readPublicRowSelector(new URLSearchParams("city=x&offset=1")).ok, false);
+    assert.equal(readPublicRowSelector(new URLSearchParams("rowNumber=1")).ok, false);
+    assert.equal(readPublicRowSelector(new URLSearchParams("city=")).ok, false);
   });
 });

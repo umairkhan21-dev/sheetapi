@@ -69,3 +69,20 @@ describe("API name and slug normalization", () => {
     assert.equal(readApiUpdate(null).ok, false);
   });
 });
+
+describe("API update allowAllTabs", () => {
+  it("accepts a boolean and rejects anything else", () => {
+    assert.deepEqual(readApiUpdate({ allowAllTabs: true }), {
+      ok: true,
+      changes: { allowAllTabs: true },
+    });
+    assert.deepEqual(readApiUpdate({ allowAllTabs: false, name: "Shop" }), {
+      ok: true,
+      changes: { name: "Shop", allowAllTabs: false },
+    });
+    assert.deepEqual(readApiUpdate({ allowAllTabs: "yes" }), {
+      ok: false,
+      message: "allowAllTabs must be true or false.",
+    });
+  });
+});

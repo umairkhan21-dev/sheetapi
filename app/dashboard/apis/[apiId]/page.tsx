@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AllTabsToggle } from "@/app/dashboard/all-tabs-toggle";
 import { ApiDetailTools } from "@/app/dashboard/api-playground";
 import { CopyButton } from "@/app/dashboard/copy-button";
 import { ApiDetailSettings } from "@/app/dashboard/manage-api";
@@ -55,6 +56,7 @@ export default async function ApiDetailsPage({ params }: ApiDetailsPageProps) {
       worksheetId: true,
       worksheetName: true,
       status: true,
+      allowAllTabs: true,
       createdAt: true,
     },
   });
@@ -118,6 +120,14 @@ export default async function ApiDetailsPage({ params }: ApiDetailsPageProps) {
           )}
         </DetailRow>
         <DetailRow label="Worksheet">{api.worksheetName}</DetailRow>
+        <DetailRow label="Other tabs">
+          <AllTabsToggle
+            apiId={api.id}
+            slug={api.slug}
+            worksheetName={api.worksheetName}
+            allowAllTabs={api.allowAllTabs}
+          />
+        </DetailRow>
         <DetailRow label="Created">{created}</DetailRow>
       </dl>
 

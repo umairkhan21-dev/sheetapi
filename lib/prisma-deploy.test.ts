@@ -91,6 +91,7 @@ describe("production Prisma deployment files", () => {
       "20261012080933_add_api_configuration",
       "20261012110550_add_api_key",
       "20261020130000_add_rate_limit_bucket",
+      "20261128090000_add_api_allow_all_tabs",
     ]);
 
     for (const model of [
@@ -108,6 +109,8 @@ describe("production Prisma deployment files", () => {
 
     assert.match(schema, /passwordChangedAt/);
     assert.match(sql, /ADD COLUMN `passwordChangedAt`/);
+    assert.match(schema, /allowAllTabs\s+Boolean\s+@default\(false\)/);
+    assert.match(sql, /ADD COLUMN `allowAllTabs` BOOLEAN NOT NULL DEFAULT false/);
     assert.match(sql, /ENUM\('ACTIVE', 'DISABLED'\)/);
     assert.equal(sql.includes("DROP TABLE"), false);
   });
