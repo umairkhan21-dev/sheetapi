@@ -424,7 +424,9 @@ export function CreateApiForm({
               <option value="">Select a spreadsheet</option>
               {spreadsheets.spreadsheets.map((spreadsheet) => (
                 <option key={spreadsheet.id} value={spreadsheet.id}>
-                  {spreadsheet.name}
+                  {spreadsheet.canEdit === false
+                    ? `${spreadsheet.name} (read-only)`
+                    : spreadsheet.name}
                 </option>
               ))}
             </select>

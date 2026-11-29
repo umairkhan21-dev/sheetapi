@@ -54,11 +54,13 @@ function spreadsheetResponse(spreadsheet: {
   spreadsheetId: string;
   name: string;
   modifiedTime: Date | null;
+  canEdit: boolean | null;
 }) {
   return {
     id: spreadsheet.spreadsheetId,
     name: spreadsheet.name,
     modifiedTime: spreadsheet.modifiedTime?.toISOString() ?? null,
+    canEdit: spreadsheet.canEdit,
   };
 }
 
@@ -169,15 +171,18 @@ export async function POST(request: Request) {
         spreadsheetId: spreadsheet.id,
         name: spreadsheet.name,
         modifiedTime: toModifiedTime(spreadsheet.modifiedTime),
+        canEdit: spreadsheet.canEdit,
       },
       update: {
         name: spreadsheet.name,
         modifiedTime: toModifiedTime(spreadsheet.modifiedTime),
+        canEdit: spreadsheet.canEdit,
       },
       select: {
         spreadsheetId: true,
         name: true,
         modifiedTime: true,
+        canEdit: true,
       },
     });
 

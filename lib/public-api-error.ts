@@ -125,6 +125,7 @@ export function publicError(
     | "WORKSHEET_NOT_FOUND"
     | "WORKSHEET_TOO_LARGE"
     | "TAB_NOT_ALLOWED"
+    | "READ_ONLY_SPREADSHEET"
     | "TOO_MANY_ROWS"
     | "INVALID_INPUT"
     | "RATE_LIMITED"

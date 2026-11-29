@@ -569,6 +569,52 @@ describe("public worksheet write endpoints", { concurrency: 1 }, () => {
     assert.equal(errorCode(reauth.body).code, "GOOGLE_REAUTH_REQUIRED");
     assert.equal(reauth.text.includes("write-access-token"), false);
 
+    // The read just before the write worked, so a 403 on the write itself is
+    // a view-only sheet, not a broken connection.
+    await prisma.selectedSpreadsheet.update({
+      where: {
+        userId_spreadsheetId: {
+          userId: fixture.user.id,
+          spreadsheetId: fixture.spreadsheetId,
+        },
+      },
+      data: { canEdit: true },
+    });
+
+    for (const [method, query, body] of [
+      ["POST", "", JSON.stringify({ id: "9", name: "luna" })],
+      ["PATCH", "?rowNumber=2", JSON.stringify({ name: "luna" })],
+      ["PUT", "?name=ada", JSON.stringify({ name: "luna" })],
+      ["DELETE", "?rowNumber=2", undefined],
+      ["DELETE", "?name=ada", undefined],
+    ] as const) {
+      installGoogle({
+        values: [
+          ["id", "name"],
+          ["1", "ada"],
+        ],
+        mutateStatus: 403,
+      });
+      const readOnly = await callWrite(method, fixture.api.slug, {
+        authorization: fixture.bearer,
+        query,
+        body,
+      });
+      assert.equal(readOnly.status, 403, `${method} ${query}`);
+      assert.equal(errorCode(readOnly.body).code, "READ_ONLY_SPREADSHEET");
+    }
+
+    const marked = await prisma.selectedSpreadsheet.findUnique({
+      where: {
+        userId_spreadsheetId: {
+          userId: fixture.user.id,
+          spreadsheetId: fixture.spreadsheetId,
+        },
+      },
+      select: { canEdit: true },
+    });
+    assert.equal(marked?.canEdit, false);
+
     installGoogle({
       values: [
         ["id", "name"],

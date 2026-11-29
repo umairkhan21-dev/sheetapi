@@ -199,11 +199,13 @@ describe("Google spreadsheet discovery", { concurrency: 1 }, () => {
         id: "sheet-1",
         name: "Products",
         modifiedTime: "2026-10-02T00:00:00.000Z",
+        canEdit: null,
       },
       {
         id: "sheet-2",
         name: "Customers",
         modifiedTime: "2026-10-01T00:00:00.000Z",
+        canEdit: null,
       },
     ]);
     assert.equal(calls.every((call) => call.startsWith("GET ")), true);
@@ -277,6 +279,7 @@ describe("Google spreadsheet discovery", { concurrency: 1 }, () => {
       id: "sheet-1",
       name: "Products",
       modifiedTime: "2026-10-02T00:00:00.000Z",
+      canEdit: null,
     });
 
     globalThis.fetch = async () =>

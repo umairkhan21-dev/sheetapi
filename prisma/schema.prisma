@@ -56,6 +56,9 @@ model SelectedSpreadsheet {
   spreadsheetId  String    @db.VarChar(256)
   name           String    @db.VarChar(1024)
   modifiedTime   DateTime?
+  // From Drive capabilities.canEdit when the sheet was saved or last synced.
+  // null means unknown (saved before this was recorded).
+  canEdit        Boolean?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)

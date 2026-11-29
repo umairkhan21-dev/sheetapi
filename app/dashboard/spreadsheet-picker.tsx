@@ -109,6 +109,8 @@ export function SpreadsheetPicker() {
           typeof spreadsheet.modifiedTime === "string"
             ? spreadsheet.modifiedTime
             : null,
+        canEdit:
+          typeof spreadsheet.canEdit === "boolean" ? spreadsheet.canEdit : null,
       });
     }
 
@@ -155,7 +157,10 @@ export function SpreadsheetPicker() {
 
           setStatus({
             tone: "info",
-            message: `Selected ${result.spreadsheet.name}.`,
+            message:
+              result.spreadsheet.canEdit === false
+                ? `Selected ${result.spreadsheet.name}. You can only view this sheet, so APIs on it can read rows but not change them.`
+                : `Selected ${result.spreadsheet.name}.`,
           });
           notifySpreadsheetOpened(result.spreadsheet);
         },
@@ -235,7 +240,12 @@ export function SpreadsheetPicker() {
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{spreadsheet.name}</p>
+                  <p className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{spreadsheet.name}</span>
+                    {spreadsheet.canEdit === false ? (
+                      <ReadOnlyBadge />
+                    ) : null}
+                  </p>
                   <p className="mt-0.5 text-sm text-slate-500">
                     {formatModifiedTime(spreadsheet.modifiedTime) ??
                       "Modified time unavailable"}
@@ -414,11 +424,22 @@ function openPicker(
     return;
   }
 
-  const view = new pickerApi.DocsView(pickerApi.ViewId.SPREADSHEETS)
+  const myDrive = new pickerApi.DocsView(pickerApi.ViewId.SPREADSHEETS)
     .setMimeTypes(SPREADSHEET_MIME_TYPE)
     .setMode(pickerApi.DocsViewMode.LIST);
-  const builder = new pickerApi.PickerBuilder()
-    .addView(view)
+  const builder = new pickerApi.PickerBuilder().addView(myDrive);
+  // A second view lists spreadsheets in shared drives (Google Workspace).
+  // Personal accounts without shared drives see it empty. Guarded so an
+  // older Picker build without setEnableDrives still opens.
+  const sharedDrives = new pickerApi.DocsView(pickerApi.ViewId.SPREADSHEETS)
+    .setMimeTypes(SPREADSHEET_MIME_TYPE)
+    .setMode(pickerApi.DocsViewMode.LIST);
+
+  if (typeof sharedDrives.setEnableDrives === "function") {
+    builder.addView(sharedDrives.setEnableDrives(true));
+  }
+
+  builder
     .setOAuthToken(session.accessToken)
     .setDeveloperKey(session.developerKey)
     .setAppId(session.appId)
@@ -448,8 +469,10 @@ function openPicker(
       void handlers.onPicked(spreadsheetId);
     });
 
-  if (pickerApi.Feature?.NAV_HIDDEN) {
-    builder.enableFeature(pickerApi.Feature.NAV_HIDDEN);
+  // Older Picker builds need this flag to return shared-drive files; newer
+  // ones support shared drives by default and may not define it.
+  if (pickerApi.Feature?.SUPPORT_DRIVES) {
+    builder.enableFeature(pickerApi.Feature.SUPPORT_DRIVES);
   }
 
   builder.build().setVisible(true);
@@ -483,6 +506,7 @@ type PickerResponse = {
 type DocsView = {
   setMimeTypes(mimeTypes: string): DocsView;
   setMode(mode: string): DocsView;
+  setEnableDrives?: (enabled: boolean) => DocsView;
 };
 
 type PickerBuilder = {
@@ -516,11 +540,22 @@ declare global {
         DocsView: new (viewId: string) => DocsView;
         ViewId: { SPREADSHEETS: string };
         DocsViewMode: { LIST: string };
-        Feature?: { NAV_HIDDEN?: string };
+        Feature?: { NAV_HIDDEN?: string; SUPPORT_DRIVES?: string };
         Action: { PICKED: string; CANCEL: string };
         Response: { ACTION: string; DOCUMENTS: string };
         Document: { ID: string };
       };
     };
   }
+}
+
+function ReadOnlyBadge() {
+  return (
+    <span
+      title="This Google account can view this sheet but not edit it. Reads work; writes return READ_ONLY_SPREADSHEET."
+      className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20"
+    >
+      Read-only
+    </span>
+  );
 }

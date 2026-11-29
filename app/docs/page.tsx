@@ -338,6 +338,7 @@ Content-Type: application/json
               <ErrorRow status="401" code="INVALID_API_KEY" when="The key is missing, malformed, unknown, or revoked." />
               <ErrorRow status="400" code="TOO_MANY_ROWS" when="A filtered PUT, PATCH, or DELETE matches more than 1,000 rows." />
               <ErrorRow status="403" code="API_DISABLED" when="The key is valid and the API is disabled." />
+              <ErrorRow status="403" code="READ_ONLY_SPREADSHEET" when="A POST, PUT, PATCH, or DELETE was refused by Google because the connected account can view the sheet but not edit it. Reads still work." />
               <ErrorRow status="403" code="TAB_NOT_ALLOWED" when="A /tabs/ request names another tab and the API does not allow other tabs." />
               <ErrorRow status="404" code="NOT_FOUND" when="The slug is missing or not a valid API slug." />
               <ErrorRow status="404" code="SPREADSHEET_NOT_FOUND" when="The saved spreadsheet selection was disconnected, or Google reports the file missing." />

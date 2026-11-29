@@ -2,6 +2,8 @@ export type SavedSpreadsheet = {
   id: string;
   name: string;
   modifiedTime: string | null;
+  /** false when Google says this account can only view the sheet. */
+  canEdit: boolean | null;
 };
 
 export const SPREADSHEET_SELECTION_EVENT = "sheetapi-spreadsheet-selected";
@@ -144,10 +146,12 @@ function toSpreadsheet(value: unknown): SavedSpreadsheet | null {
   }
 
   const modifiedTime = spreadsheet.modifiedTime;
+  const canEdit = spreadsheet.canEdit;
 
   return {
     id: spreadsheet.id,
     name: spreadsheet.name,
     modifiedTime: typeof modifiedTime === "string" ? modifiedTime : null,
+    canEdit: typeof canEdit === "boolean" ? canEdit : null,
   };
 }

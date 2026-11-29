@@ -105,7 +105,17 @@ export default async function ApiDetailsPage({ params }: ApiDetailsPageProps) {
         </DetailRow>
         <DetailRow label="Spreadsheet">
           {spreadsheet ? (
-            spreadsheet.name
+            <span className="flex flex-col items-start gap-1">
+              <span>{spreadsheet.name}</span>
+              {spreadsheet.canEdit === false ? (
+                <span className="text-sm text-amber-800">
+                  Read-only: this Google account can view the sheet but not
+                  edit it. Reads work; POST, PUT, PATCH, and DELETE return{" "}
+                  <code className="text-xs">READ_ONLY_SPREADSHEET</code>. Ask
+                  the owner for edit access.
+                </span>
+              ) : null}
+            </span>
           ) : (
             <span>
               This spreadsheet selection was disconnected. The Google

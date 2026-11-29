@@ -18,6 +18,7 @@ export type SavedSpreadsheetRecord = {
   spreadsheetId: string;
   name: string;
   modifiedTime: Date | null;
+  canEdit: boolean | null;
 };
 
 // Drive file ids stay the same when a spreadsheet is renamed. Saved rows
@@ -34,6 +35,7 @@ export async function syncSelectedSpreadsheetNames(
       spreadsheetId: true,
       name: true,
       modifiedTime: true,
+      canEdit: true,
     },
   });
 
@@ -104,8 +106,11 @@ export async function syncSelectedSpreadsheetNames(
     const modifiedTime = toModifiedTime(current.modifiedTime);
     const nameChanged = saved.name !== current.name;
     const timeChanged = !sameSecond(saved.modifiedTime, modifiedTime);
+    // Keep the stored value when Drive did not report one this time.
+    const canEdit = current.canEdit ?? saved.canEdit;
+    const accessChanged = canEdit !== saved.canEdit;
 
-    if (!nameChanged && !timeChanged) {
+    if (!nameChanged && !timeChanged && !accessChanged) {
       refreshed.push(toRecord(saved));
       continue;
     }
@@ -115,11 +120,13 @@ export async function syncSelectedSpreadsheetNames(
       data: {
         name: current.name,
         modifiedTime,
+        canEdit,
       },
       select: {
         spreadsheetId: true,
         name: true,
         modifiedTime: true,
+        canEdit: true,
       },
     });
     refreshed.push(updated);
@@ -133,6 +140,7 @@ function toRecord(spreadsheet: SavedSpreadsheetRecord): SavedSpreadsheetRecord {
     spreadsheetId: spreadsheet.spreadsheetId,
     name: spreadsheet.name,
     modifiedTime: spreadsheet.modifiedTime,
+    canEdit: spreadsheet.canEdit,
   };
 }
 

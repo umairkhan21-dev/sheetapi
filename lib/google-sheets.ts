@@ -3,7 +3,7 @@ const SPREADSHEET_MIME_TYPE = "application/vnd.google-apps.spreadsheet";
 const DRIVE_LIST_QUERY =
   "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false";
 const DRIVE_LIST_FIELDS =
-  "nextPageToken,files(id,name,mimeType,modifiedTime,trashed)";
+  "nextPageToken,files(id,name,mimeType,modifiedTime,trashed,capabilities(canEdit))";
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
 const MAX_PAGE_TOKEN_LENGTH = 2048;
@@ -19,6 +19,11 @@ export type SpreadsheetSummary = {
   id: string;
   name: string;
   modifiedTime: string | null;
+  /**
+   * Whether this Google account can edit the file, from Drive's
+   * capabilities.canEdit. null when Drive did not say.
+   */
+  canEdit: boolean | null;
 };
 
 export class SpreadsheetTypeError extends Error {
@@ -86,6 +91,9 @@ export async function listGoogleSpreadsheets(
     url.searchParams.set("pageSize", String(PAGE_SIZE));
     url.searchParams.set("orderBy", "modifiedTime desc");
     url.searchParams.set("spaces", "drive");
+    // Include files the app was given in shared drives, not only My Drive.
+    url.searchParams.set("supportsAllDrives", "true");
+    url.searchParams.set("includeItemsFromAllDrives", "true");
 
     if (pageToken) {
       url.searchParams.set("pageToken", pageToken);
@@ -164,7 +172,17 @@ function toSpreadsheetSummary(file: unknown): SpreadsheetSummary | null {
     id: record.id,
     name: record.name.trim(),
     modifiedTime: readModifiedTime(record.modifiedTime),
+    canEdit: readCanEdit(record.capabilities),
   };
+}
+
+function readCanEdit(capabilities: unknown) {
+  if (typeof capabilities !== "object" || capabilities === null) {
+    return null;
+  }
+
+  const canEdit = (capabilities as { canEdit?: unknown }).canEdit;
+  return typeof canEdit === "boolean" ? canEdit : null;
 }
 
 export function isGoogleFileId(value: unknown): value is string {
@@ -178,7 +196,10 @@ export async function getGoogleSpreadsheet(
   const url = new URL(
     `${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(fileId)}`,
   );
-  url.searchParams.set("fields", "id,name,mimeType,modifiedTime,trashed");
+  url.searchParams.set(
+    "fields",
+    "id,name,mimeType,modifiedTime,trashed,capabilities(canEdit)",
+  );
   url.searchParams.set("supportsAllDrives", "true");
 
   let response: Response;

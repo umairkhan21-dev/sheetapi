@@ -4,6 +4,7 @@ import { authenticateApiKey, markApiKeyUsed } from "@/lib/api-key-store";
 import { withGoogleAccessToken } from "@/lib/google-access";
 import {
   API_FILTER_WRITE_ROW_LIMIT,
+  GoogleSheetsError,
   WorksheetNotFoundError,
   appendWorksheetRow,
   deleteWorksheetRow,
@@ -54,6 +55,9 @@ const MAX_WRITE_BODY_BYTES = 1_000_000;
 // allows 200. Anything longer cannot name a tab.
 const MAX_TAB_NAME_LENGTH = 200;
 
+export const READ_ONLY_SPREADSHEET_MESSAGE =
+  "This spreadsheet is read-only for the Google account behind this API. Ask the sheet's owner for edit access, then try again.";
+
 export const TAB_NOT_ALLOWED_MESSAGE =
   "This API can only use its own worksheet. The owner can allow other tabs in the dashboard.";
 
@@ -76,6 +80,45 @@ type PublicApiContext = {
 };
 
 type SlugParams = Promise<{ slug: string }>;
+
+class ReadOnlySpreadsheetError extends Error {
+  constructor() {
+    super("Spreadsheet is read-only for this account");
+    this.name = "ReadOnlySpreadsheetError";
+  }
+}
+
+/**
+ * Runs one Google write. Every write handler reads the worksheet with the
+ * same token just before writing, so a 403 permission error here means the
+ * account can view the sheet but not edit it, not that the connection is
+ * broken. Rate-limit 403s (kind "unavailable") pass through unchanged.
+ * The saved spreadsheet is marked read-only so the dashboard can show it.
+ */
+async function googleWrite<T>(context: PublicApiContext, write: () => Promise<T>) {
+  try {
+    return await write();
+  } catch (error) {
+    if (
+      error instanceof GoogleSheetsError &&
+      error.httpStatus === 403 &&
+      (error.kind === "reauth" || error.kind === "not_found")
+    ) {
+      await prisma.selectedSpreadsheet
+        .updateMany({
+          where: {
+            userId: context.api.userId,
+            spreadsheetId: context.spreadsheetId,
+          },
+          data: { canEdit: false },
+        })
+        .catch(() => undefined);
+      throw new ReadOnlySpreadsheetError();
+    }
+
+    throw error;
+  }
+}
 
 class TabNotAllowedError extends Error {
   constructor() {
@@ -136,6 +179,14 @@ async function resolveWorksheetId(
 function handlerErrorResponse(error: unknown) {
   if (error instanceof TabNotAllowedError) {
     return publicError("TAB_NOT_ALLOWED", TAB_NOT_ALLOWED_MESSAGE, 403);
+  }
+
+  if (error instanceof ReadOnlySpreadsheetError) {
+    return publicError(
+      "READ_ONLY_SPREADSHEET",
+      READ_ONLY_SPREADSHEET_MESSAGE,
+      403,
+    );
   }
 
   return publicApiErrorResponse(error);
@@ -456,12 +507,14 @@ export async function handlePublicPost(
           return { ok: false as const, message: validated.message };
         }
 
-        const rowNumber = await appendWorksheetRow(
-          accessToken,
-          authorized.spreadsheetId,
-          worksheetId,
-          validated.values,
-          records.rows.length,
+        const rowNumber = await googleWrite(authorized, () =>
+          appendWorksheetRow(
+            accessToken,
+            authorized.spreadsheetId,
+            worksheetId,
+            validated.values,
+            records.rows.length,
+          ),
         );
 
         return {
@@ -547,12 +600,14 @@ export async function handlePublicDelete(
 
           const indexes = deleteDimensionIndexes(selector.rowNumber);
 
-          await deleteWorksheetRow(
-            accessToken,
-            authorized.spreadsheetId,
-            worksheetId,
-            indexes.startIndex,
-            indexes.endIndex,
+          await googleWrite(authorized, () =>
+            deleteWorksheetRow(
+              accessToken,
+              authorized.spreadsheetId,
+              worksheetId,
+              indexes.startIndex,
+              indexes.endIndex,
+            ),
           );
 
           return { ok: true, rowNumber: selector.rowNumber };
@@ -574,11 +629,13 @@ export async function handlePublicDelete(
           return { ok: false, kind: "response", response: tooManyRowsResponse() };
         }
 
-        await deleteWorksheetRows(
-          accessToken,
-          authorized.spreadsheetId,
-          worksheetId,
-          rowNumbers,
+        await googleWrite(authorized, () =>
+          deleteWorksheetRows(
+            accessToken,
+            authorized.spreadsheetId,
+            worksheetId,
+            rowNumbers,
+          ),
         );
 
         return { ok: true, rowNumbers };
@@ -691,12 +748,14 @@ export async function handlePublicUpdate(
         if (selector.kind === "row") {
           const next = nextRow(selector.rowNumber);
 
-          await updateWorksheetRow(
-            accessToken,
-            authorized.spreadsheetId,
-            worksheetId,
-            selector.rowNumber,
-            next.values,
+          await googleWrite(authorized, () =>
+            updateWorksheetRow(
+              accessToken,
+              authorized.spreadsheetId,
+              worksheetId,
+              selector.rowNumber,
+              next.values,
+            ),
           );
 
           return {
@@ -726,11 +785,13 @@ export async function handlePublicUpdate(
           ...nextRow(rowNumber),
         }));
 
-        await updateWorksheetRows(
-          accessToken,
-          authorized.spreadsheetId,
-          worksheetId,
-          updates,
+        await googleWrite(authorized, () =>
+          updateWorksheetRows(
+            accessToken,
+            authorized.spreadsheetId,
+            worksheetId,
+            updates,
+          ),
         );
 
         return {
